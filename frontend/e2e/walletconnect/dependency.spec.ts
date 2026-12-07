@@ -1,11 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// Vite re-optimizes its dependency cache the first time a bare module is imported
+// and reloads the page, which destroys the execution context in the middle of an
+// evaluate. Retry that one case once the reload settles; every assertion is
+// unchanged, so a genuine failure still fails.
+async function evaluateAfterImports<T>(page: Page, body: () => Promise<T>): Promise<T> {
+  try {
+    return await page.evaluate(body);
+  } catch (error) {
+    if (!/Execution context was destroyed/.test(String(error))) throw error;
+    await page.waitForLoadState("load");
+    return page.evaluate(body);
+  }
+}
 
 // Actual published SDK schemas and actual patched parsers; no provider mock.
 test("Coinbase EIP-712 records and AppKit frame schemas preserve their validation contract", async ({
   page,
 }) => {
   await page.goto("/login");
-  const result = await page.evaluate(async () => {
+  const result = await evaluateAfterImports(page, async () => {
     const sdkPath = "/node_modules/@coinbase/cdp-sdk/_esm/policies/evmSchema.js";
     const framePath = "/node_modules/@reown/appkit-wallet/dist/esm/src/W3mFrameSchema.js";
     const { SignEvmTypedDataFieldCriterionSchema: schema } = await import(
@@ -44,7 +58,7 @@ test("Coinbase EIP-712 records and AppKit frame schemas preserve their validatio
 
 test("oversized constrained arrays and sets abort before parsing elements", async ({ page }) => {
   await page.goto("/login");
-  const result = await page.evaluate(async () => {
+  const result = await evaluateAfterImports(page, async () => {
     const path = "/src/compat/walletZod.ts";
     const { z } = await import(/* @vite-ignore */ path);
     let visited = 0;
