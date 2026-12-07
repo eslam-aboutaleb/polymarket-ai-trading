@@ -2,16 +2,28 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Vite re-optimizes its dependency cache the first time a bare module is imported
 // and reloads the page, which destroys the execution context in the middle of an
-// evaluate. Retry that one case once the reload settles; every assertion is
+// evaluate. Each newly discovered module can trigger its own reload, so the probe
+// is retried a bounded number of times once the page settles. Every assertion is
 // unchanged, so a genuine failure still fails.
-async function evaluateAfterImports<T>(page: Page, body: () => Promise<T>): Promise<T> {
-  try {
-    return await page.evaluate(body);
-  } catch (error) {
-    if (!/Execution context was destroyed/.test(String(error))) throw error;
-    await page.waitForLoadState("load");
-    return page.evaluate(body);
+const RELOAD_ERROR = /Execution context was destroyed/;
+
+async function evaluateAfterImports<T>(
+  page: Page,
+  body: () => Promise<T>,
+  attempts = 4,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await page.evaluate(body);
+    } catch (error) {
+      lastError = error;
+      if (!RELOAD_ERROR.test(String(error))) throw error;
+      await page.waitForLoadState("load").catch(() => undefined);
+      await page.waitForTimeout(500);
+    }
   }
+  throw lastError;
 }
 
 // Actual published SDK schemas and actual patched parsers; no provider mock.
