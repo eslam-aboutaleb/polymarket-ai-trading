@@ -38,6 +38,7 @@ class Settings(BaseSettings):
 
     paper_journal_v2_enabled: bool = False
     executable_replay_enabled: bool = False
+    event_replay_lab_enabled: bool = False
     binary_book_research_enabled: bool = False
     arbitrage_feasibility_enabled: bool = False
     execution_estimator_enabled: bool = False
@@ -266,9 +267,36 @@ class Settings(BaseSettings):
     # Feed→order latency budget (ms): abort when exceeded.
     latency_arb_max_latency_ms: int = 1500
     # Engine cycle interval (seconds).
-    latency_arb_cycle_seconds: int = 5
-    # Per-strategy daily loss limit (USDC).
-    latency_arb_daily_loss_limit: float = 20.0
+    # 1 s so the edge is re-evaluated on every second of live book/price data;
+    # a 5 s cycle adds on average 2.5 s of decision delay.
+    latency_arb_cycle_seconds: int = 1
+    # Price the edge from the live CLOB order-book websocket (no Gamma fallback).
+    latency_arb_book_feed_enabled: bool = True
+    # Reject a live quote when no websocket frame arrived within this many ms.
+    latency_arb_book_max_age_ms: int = 3000
+    # Edge model: "twap" prices the market's real resolution rule (mean of the
+    # last 60 s of the window vs mean of the 60 s before it); "spot" is the old
+    # spot-vs-window-open model. "twap" falls back to "spot" per signal when
+    # the 1 s price history is not complete enough.
+    latency_arb_edge_model: str = "twap"
+    # Sigma cap: realized 1m sigma is capped at this multiple of the long-run
+    # (up to 6 h) 1m sigma so a volatility spike cannot shrink the z-score.
+    latency_arb_sigma_cap_multiple: float = 1.5
+    # Optional signal filters, both off by default. Min own-side probability:
+    # only buy a leg the model gives at least this chance (0 = off, e.g. 0.7).
+    # Price band: only buy a leg priced inside [min, max] (0 and 1 = off, e.g.
+    # 0.20 to 0.85). Replay: they cut cheap longshot fills, which are the least
+    # trustworthy part of the backtest, and stabilise the 3 s result.
+    latency_arb_min_own_probability: float = 0.0
+    latency_arb_leg_price_min: float = 0.0
+    latency_arb_leg_price_max: float = 1.0
+    # Taker fee rate parameter (fee per share = rate x p x (1 - p)); the
+    # engine subtracts it from the model/market gap. Set 0 for fee-free markets.
+    latency_arb_taker_fee_rate: float = 0.05
+    # Per-strategy daily loss limit (USDC). Keep it several trades above
+    # latency_arb_max_notional: a limit below one trade size halts the bot
+    # after a single loss (a warning is logged at startup when it is).
+    latency_arb_daily_loss_limit: float = 150.0
     # Consecutive-loss circuit breaker: pause after N losses,
     # resume after the cooldown.
     latency_arb_circuit_breaker_losses: int = 3
@@ -415,12 +443,22 @@ class Settings(BaseSettings):
             raise ValueError("TAKER_SAFETY_MARGIN must be in [0, 1)")
         if not 0.0 < self.latency_arb_edge_threshold < 1.0:
             raise ValueError("LATENCY_ARB_EDGE_THRESHOLD must be in (0, 1).")
+        if self.latency_arb_edge_model not in ("twap", "spot"):
+            raise ValueError("LATENCY_ARB_EDGE_MODEL must be 'twap' or 'spot'.")
+        if self.latency_arb_sigma_cap_multiple < 1.0:
+            raise ValueError("LATENCY_ARB_SIGMA_CAP_MULTIPLE must be >= 1.")
+        if not 0.0 <= self.latency_arb_min_own_probability < 1.0:
+            raise ValueError("LATENCY_ARB_MIN_OWN_PROBABILITY must be in [0, 1).")
+        if not 0.0 <= self.latency_arb_leg_price_min < self.latency_arb_leg_price_max <= 1.0:
+            raise ValueError("LATENCY_ARB_LEG_PRICE_MIN must be < LATENCY_ARB_LEG_PRICE_MAX.")
         if self.latency_arb_max_notional <= 0:
             raise ValueError("LATENCY_ARB_MAX_NOTIONAL must be > 0.")
         if self.latency_arb_max_latency_ms < 1:
             raise ValueError("LATENCY_ARB_MAX_LATENCY_MS must be >= 1.")
         if self.latency_arb_cycle_seconds < 1:
             raise ValueError("LATENCY_ARB_CYCLE_SECONDS must be >= 1.")
+        if self.latency_arb_book_max_age_ms < 1:
+            raise ValueError("LATENCY_ARB_BOOK_MAX_AGE_MS must be >= 1.")
         if self.latency_arb_daily_loss_limit < 0:
             raise ValueError("LATENCY_ARB_DAILY_LOSS_LIMIT must be >= 0.")
         if self.latency_arb_circuit_breaker_losses < 1:
