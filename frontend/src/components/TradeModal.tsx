@@ -494,6 +494,10 @@ export default function TradeModal({
     return () => {
       cancelled = true;
     };
+    // The suggestion is keyed on market and side by design: activePrice ticks
+    // continuously, and refetching the advisory size on every tick would hammer
+    // the endpoint. The request carries the then-current price.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market?.market_id, side]);
 
   useEffect(() => {
@@ -597,13 +601,16 @@ export default function TradeModal({
   }, [
     activePrice,
     activeToken,
+    amount,
     amountNum,
     canSubmit,
     confirmArmed,
     market,
     onSuccess,
+    outcome,
     side,
     source,
+    toast,
     validation.requiresConfirm,
   ]);
 

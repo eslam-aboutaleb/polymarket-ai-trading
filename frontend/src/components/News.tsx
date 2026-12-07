@@ -9,7 +9,6 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   getNewsFeed,
-  generateForMarket,
   refreshFeed,
   streamGenerate,
   type NewsArticle,

@@ -8,7 +8,7 @@
  * @module hooks/usePortfolio
  */
 
-import { useQuery } from "react-query";
+import { useQuery } from "@tanstack/react-query";
 import { portfolioService, PortfolioSummary } from "../services/portfolioService";
 
 /** Query key of the portfolio summary (also used by live price updates). */
@@ -21,7 +21,9 @@ export interface UsePortfolioOptions {
 
 export function usePortfolio(options: UsePortfolioOptions = {}) {
   const { enabled = true } = options;
-  return useQuery<PortfolioSummary>(portfolioSummaryQueryKey, () => portfolioService.getSummary(), {
+  return useQuery<PortfolioSummary>({
+    queryKey: portfolioSummaryQueryKey,
+    queryFn: () => portfolioService.getSummary(),
     enabled,
   });
 }

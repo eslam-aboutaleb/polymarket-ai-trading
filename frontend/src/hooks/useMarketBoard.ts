@@ -15,11 +15,10 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery } from "react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { marketsService } from "../services/marketsService";
 import { portfolioService } from "../services/portfolioService";
 import { getApiErrorMessage } from "../utils/apiError";
-import { useDismissableError } from "./useDismissableError";
 
 /** Which feed to page through. */
 export type MarketBoardSource = "search" | "combined";
@@ -154,14 +153,13 @@ export function useMarketBoard<T extends object>(
     [source, q, tag, limit, sort, initialPages, minVisibleGroups],
   );
 
-  const query = useInfiniteQuery<MarketBoardPage<T>>(
-    ["market-board", source, q ?? null, tag ?? null, sort ?? null, limit, initialPages],
-    ({ pageParam = 0 }) => fetchPage(pageParam as number),
-    {
-      getNextPageParam: (lastPage) =>
-        lastPage.hasMore && lastPage.count > 0 ? lastPage.offset + lastPage.count : undefined,
-    },
-  );
+  const query = useInfiniteQuery<MarketBoardPage<T>>({
+    queryKey: ["market-board", source, q ?? null, tag ?? null, sort ?? null, limit, initialPages],
+    queryFn: ({ pageParam }) => fetchPage(pageParam as number),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore && lastPage.count > 0 ? lastPage.offset + lastPage.count : undefined,
+  });
 
   const { data, fetchNextPage, refetch, isLoading, isFetchingNextPage, hasNextPage } = query;
 
@@ -170,11 +168,10 @@ export function useMarketBoard<T extends object>(
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  const pages = data?.pages ?? [];
+  const pages = useMemo(() => data?.pages ?? [], [data?.pages]);
 
   const markets = useMemo(() => {
     const key = rowKeyRef.current;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     if (!key) return pages.flatMap((page) => page.markets);
     const seen = new Set<string>();
     const rows: T[] = [];

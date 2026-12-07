@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useRef, useState } from "react";
-import { useQuery } from "react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   inverseBotService,
   InverseBotPosition,
@@ -110,11 +110,12 @@ export function useInverseBot(options: UseInverseBotOptions = {}): UseInverseBot
     onErrorRef.current?.(message);
   }, []);
 
-  const listQuery = useQuery<InverseBotPosition[]>(
-    inverseBotPositionsQueryKey,
-    () => inverseBotService.listInverseBotPositions(),
-    { enabled, staleTime: 0 },
-  );
+  const listQuery = useQuery<InverseBotPosition[]>({
+    queryKey: inverseBotPositionsQueryKey,
+    queryFn: () => inverseBotService.listInverseBotPositions(),
+    enabled,
+    staleTime: 0,
+  });
   const { data: positions = [], refetch } = listQuery;
   const listErrorState = useDismissableError(
     listQuery.error,

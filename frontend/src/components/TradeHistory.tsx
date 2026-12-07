@@ -116,6 +116,9 @@ export default function TradeHistory() {
     if (activeTab === "positions" && !portfolio && isAuthenticated) {
       fetchPositions();
     }
+    // fetchPositions is defined in this component, so listing it would re-run the
+    // effect on every render; the !portfolio guard keeps it to one call per tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isAuthenticated]);
 
   // Fetch active stop-losses

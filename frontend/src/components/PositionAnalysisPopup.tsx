@@ -324,7 +324,7 @@ export default function PositionAnalysisPopup({
 
     popup.style.left = `${left}px`;
     popup.style.top = `${top}px`;
-  }, [clickX, clickY, loading, result, error]);
+  }, [clickX, clickY, loading, panelRef, result, error]);
 
   // Close on outside click
   useEffect(() => {
@@ -341,7 +341,7 @@ export default function PositionAnalysisPopup({
       clearTimeout(timer);
       document.removeEventListener("mousedown", handleClick);
     };
-  }, [onClose]);
+  }, [onClose, panelRef]);
 
   const labelMap: Record<keyof AnalysisResult, string> = {
     verdict: "Verdict",

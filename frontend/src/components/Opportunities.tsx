@@ -19,13 +19,7 @@ import {
   CombinedMarketsResponse,
 } from "../services/portfolioService";
 import { marketsService, MarketCategory } from "../services/marketsService";
-import {
-  analysisService,
-  QuickAnalysisRequest,
-  QuickGroupAnalysisRequest,
-  QuickGroupAnalysisData,
-  OpportunityScore,
-} from "../services/analysisService";
+import { analysisService, OpportunityScore } from "../services/analysisService";
 import { getApiErrorMessage, sanitizeAIError } from "../utils/apiError";
 import { usePriceStream } from "../hooks/usePriceStream";
 import AnalysisDisplay from "./AnalysisDisplay";
@@ -66,19 +60,8 @@ interface MarketWithAnalysis extends PolymarketMarket {
   pnl_potential?: number;
 }
 
-interface GroupQuickAnalysisState {
-  loading: boolean;
-  analysis?: string;
-  error?: string;
-  recommended_option?: string;
-  recommended_side?: string;
-}
-
 /** How often (ms) the polling fallback refreshes prices */
 const FALLBACK_POLL_INTERVAL_MS = 15_000;
-const MIN_VISIBLE_TRADE_PANELS = 10;
-const INITIAL_MARKETS_LIMIT = 60;
-const MAX_MARKETS_LIMIT = 180;
 const PAGE_SIZE = 60;
 
 /** Maps category IDs to sets of Gamma tag slugs for proper tag-based filtering */
@@ -183,31 +166,6 @@ function marketMatchesCategory(market: MarketWithAnalysis, categoryId: string): 
     const slug = String(t?.slug || "").toLowerCase();
     return allowed.has(slug);
   });
-}
-
-const PREFERRED_ANALYSIS_KEYS = ["analysis", "recommendation", "scan_results", "results", "error"];
-
-function stringifyAnalysisData(data: unknown): string {
-  if (typeof data === "string") {
-    return data;
-  }
-
-  if (data && typeof data === "object") {
-    const record = data as Record<string, unknown>;
-
-    for (const key of PREFERRED_ANALYSIS_KEYS) {
-      const value = record[key];
-      if (typeof value === "string" && value.trim().length > 0) {
-        return value;
-      }
-    }
-  }
-
-  try {
-    return JSON.stringify(data, null, 2);
-  } catch {
-    return String(data);
-  }
 }
 
 function parseOutcomePrices(market: MarketWithAnalysis): {
@@ -355,10 +313,6 @@ export default function Opportunities() {
   const [tradeMarket, setTradeMarket] = useState<TradeModalMarket | null>(null);
   /** Selected event group for drawer/modal */
   const [selectedGroup, setSelectedGroup] = useState<EventGroup<MarketWithAnalysis> | null>(null);
-  /** Group-level quick analysis keyed by event slug */
-  const [groupQuickBySlug, setGroupQuickBySlug] = useState<Record<string, GroupQuickAnalysisState>>(
-    {},
-  );
 
   // ── AI Opportunity Scanning ──
   const [aiScanning, setAiScanning] = useState(false);
@@ -478,7 +432,7 @@ export default function Opportunities() {
       setMarkets((prev) => prev.map((m) => ({ ...m, priceDirection: 0 })));
     }, 1200);
     return () => clearTimeout(t);
-  }, [lastPriceUpdate]);
+  }, [lastPriceUpdate, markets]);
 
   // Auto-scroll inside the modal as streaming text comes in
   const modalBodyRef = useRef<HTMLDivElement | null>(null);
@@ -798,125 +752,6 @@ export default function Opportunities() {
     setLastPriceUpdate(new Date());
   }, [streamPrices]);
 
-  const handleQuickAnalysis = useCallback(async (market: MarketWithAnalysis) => {
-    const marketKey = market.question || market.id || "";
-    setMarkets((prev) =>
-      prev.map((m) =>
-        (m.question || m.id || "") === marketKey
-          ? { ...m, analysisLoading: true, analysisError: undefined }
-          : m,
-      ),
-    );
-
-    try {
-      const prices = parseOutcomePrices(market);
-      const request: QuickAnalysisRequest = {
-        question: market.question || "Unknown market",
-        current_price: prices.yes,
-      };
-      const result = await analysisService.quickAnalysis(request);
-      setMarkets((prev) =>
-        prev.map((m) =>
-          (m.question || m.id || "") === marketKey
-            ? {
-                ...m,
-                analysis: stringifyAnalysisData(result.data),
-                analysisLoading: false,
-              }
-            : m,
-        ),
-      );
-    } catch (err: unknown) {
-      setMarkets((prev) =>
-        prev.map((m) =>
-          (m.question || m.id || "") === marketKey
-            ? {
-                ...m,
-                analysisLoading: false,
-                analysisError: getApiErrorMessage(err, "Analysis failed"),
-              }
-            : m,
-        ),
-      );
-    }
-  }, []);
-
-  const buildGroupQuickRequest = useCallback(
-    (group: EventGroup<MarketWithAnalysis>): QuickGroupAnalysisRequest => {
-      const toNumber = (v: unknown): number => {
-        const n = typeof v === "string" ? parseFloat(v) : Number(v);
-        return Number.isFinite(n) ? n : 0;
-      };
-
-      const sub_markets = group.markets.slice(0, 20).map((m) => {
-        const p = parseOutcomePrices(m);
-        return {
-          label: m.groupItemTitle || m.question || "Option",
-          question: m.question || "",
-          yes_price: p.yes,
-          no_price: p.no,
-          volume_24h: toNumber(m.volume24hr || m.volumeNum || 0),
-          liquidity: toNumber(m.liquidity || 0),
-          condition_id: m.condition_id || m.conditionId || m.id || "",
-        };
-      });
-
-      return {
-        event_title: group.eventTitle,
-        event_slug: group.eventSlug,
-        event_volume: toNumber(group.eventVolume),
-        event_liquidity: toNumber(group.eventLiquidity),
-        sub_markets,
-      };
-    },
-    [],
-  );
-
-  const handleQuickGroupAnalysis = useCallback(
-    async (group: EventGroup<MarketWithAnalysis>) => {
-      const slug = group.eventSlug;
-      setGroupQuickBySlug((prev) => ({
-        ...prev,
-        [slug]: {
-          ...prev[slug],
-          loading: true,
-          error: undefined,
-        },
-      }));
-
-      try {
-        const request = buildGroupQuickRequest(group);
-        const result = await analysisService.quickGroupAnalysis(request);
-        const data = (result.data || {}) as QuickGroupAnalysisData;
-        const text =
-          typeof data.analysis === "string" && data.analysis.trim()
-            ? data.analysis
-            : stringifyAnalysisData(result.data);
-
-        setGroupQuickBySlug((prev) => ({
-          ...prev,
-          [slug]: {
-            loading: false,
-            analysis: text,
-            error: undefined,
-            recommended_option: data.recommended_option || "",
-            recommended_side: data.recommended_side || "",
-          },
-        }));
-      } catch (err: unknown) {
-        setGroupQuickBySlug((prev) => ({
-          ...prev,
-          [slug]: {
-            ...prev[slug],
-            loading: false,
-            error: getApiErrorMessage(err, "Group quick analysis failed"),
-          },
-        }));
-      }
-    },
-    [buildGroupQuickRequest],
-  );
-
   /** Open the analysis in a new browser tab with full app chrome */
   const openInNewWindow = () => {
     if (!selectedMarket) return;
@@ -1133,22 +968,6 @@ export default function Opportunities() {
     });
     setTradeDefaultOutcome(undefined);
   }, []);
-
-  useEffect(() => {
-    const activeSlugs = new Set(eventGroups.map((group) => group.eventSlug));
-    setGroupQuickBySlug((prev) => {
-      const next: Record<string, GroupQuickAnalysisState> = {};
-      let changed = false;
-      for (const [slug, state] of Object.entries(prev)) {
-        if (activeSlugs.has(slug)) {
-          next[slug] = state;
-        } else {
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [eventGroups]);
 
   const bestGroupScore = (group: EventGroup<MarketWithAnalysis>) => {
     // Rank on the same field the default "ease" sort uses: the batch

@@ -42,7 +42,6 @@ import VerdictFeedbackControl from "./VerdictFeedbackControl";
 import {
   CalibrationDriftRow,
   CalibrationForecast,
-  CalibrationGroupStats,
   CalibrationSummaryResponse,
   ExperimentComparisonResponse,
   ExperimentConfig,
@@ -83,8 +82,6 @@ const modelColor = (meanBrier: number | null) =>
 
 const shortMarket = (conditionId: string | null) =>
   conditionId ? `${conditionId.slice(0, 10)}…${conditionId.slice(-4)}` : "—";
-
-const modelLabel = (row: CalibrationGroupStats) => row.model_name || "unknown";
 
 const truncate = (value: string, max: number) =>
   value.length <= max ? value : `${value.slice(0, max)}…`;
@@ -445,7 +442,7 @@ export default function CalibrationPanel() {
                   }
                 />
                 <Tooltip
-                  formatter={(value: unknown, _name: unknown, entry: unknown) => [
+                  formatter={(value: unknown) => [
                     typeof value === "number" ? value.toFixed(3) : "—",
                     "Mean Brier",
                   ]}
@@ -916,7 +913,7 @@ function ExperimentAdminSection({ windowDays }: { windowDays: number }) {
     } finally {
       setCreating(false);
     }
-  }, [controlJson, name, refresh, task, trafficPct, variantJson]);
+  }, [controlJson, name, refresh, task, toast, trafficPct, variantJson]);
 
   const changeStatus = useCallback(
     async (experiment: LLMExperiment, status: ExperimentStatus) => {
@@ -929,7 +926,7 @@ function ExperimentAdminSection({ windowDays }: { windowDays: number }) {
         setError(getApiErrorMessage(err, "Could not update the experiment"));
       }
     },
-    [refresh],
+    [refresh, toast],
   );
 
   const compare = useCallback(

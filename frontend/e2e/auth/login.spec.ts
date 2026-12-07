@@ -1,6 +1,6 @@
 import { test, expect, installMockWallet, provideMockSignature } from "../fixtures/base";
 import { Wallet } from "ethers";
-import { ADMIN_PRIVATE_KEY, ADMIN_WALLET, USER_PRIVATE_KEY, USER_WALLET } from "../global-setup";
+import { ADMIN_PRIVATE_KEY, ADMIN_WALLET, USER_WALLET } from "../global-setup";
 
 /**
  * Wallet-signature authentication (EIP-191 `personal_sign`).

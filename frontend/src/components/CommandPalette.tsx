@@ -170,7 +170,7 @@ export function CommandPaletteDialog({ onClose }: CommandPaletteDialogProps) {
         finishRun();
       }
     },
-    [callbacks, query],
+    [callbacks, finishRun, query],
   );
 
   const stop = useCallback(() => {

@@ -119,7 +119,7 @@ export default function LoginForm({ onLogin, loading }: LoginFormProps) {
     if (signingError) {
       setSigningError(null);
     }
-  }, [walletProviderType]);
+  }, [signingError, walletProviderType]);
 
   const handleConnectWallet = async () => {
     try {

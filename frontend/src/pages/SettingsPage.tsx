@@ -18,9 +18,7 @@ import {
   RiskMode,
   InverseBotSizeMode,
   UserProfile,
-  AdminProviderStatus,
   AdminProvidersResponse,
-  AdminUserLLMSettings,
   AdminUsersLLMResponse,
   LLMProvidersResponse,
   LLMCurrentSettings,
@@ -54,7 +52,6 @@ import ApiKeysSection from "../components/ApiKeysSection";
 import BillingSection from "../components/BillingSection";
 import WebMcpPermissionsPanel from "../integrations/webmcp/WebMcpPermissionsPanel";
 
-type AIBackend = "llm_chain" | "cli_agent";
 type SettingsTab = "profile" | "trading" | "notifications" | "accounts" | "admin";
 
 const RISK_MODES: { value: RiskMode; label: string; description: string }[] = [
@@ -97,7 +94,7 @@ export default function SettingsPage() {
   const { walletAddress, isAdmin } = useAuthStore();
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
   const [settings, setSettings] = useState<UserSettings | null>(null);
-  const [backendsStatus, setBackendsStatus] = useState<BackendsStatus | null>(null);
+  const [, setBackendsStatus] = useState<BackendsStatus | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -152,6 +149,9 @@ export default function SettingsPage() {
     if (activeTab === "admin" && isAdmin && !adminProviders) {
       loadAdminData();
     }
+    // loadAdminData is defined in this component, so listing it would re-run the
+    // effect on every render; the !adminProviders guard keeps it to one call.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isAdmin]);
 
   // Load notification channels/preferences when switching to the tab
@@ -430,23 +430,6 @@ export default function SettingsPage() {
       toast.success("User settings updated!");
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Failed to update user settings"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleBackendChange = async (backend: AIBackend) => {
-    if (!settings) return;
-    try {
-      setSaving(true);
-      setError(null);
-      const updated = await settingsService.updateUserSettings({
-        ai_backend: backend,
-      });
-      setSettings(updated);
-      toast.success("Settings saved!");
-    } catch (err: unknown) {
-      setError(getApiErrorMessage(err, "Failed to save settings"));
     } finally {
       setSaving(false);
     }
@@ -1599,21 +1582,6 @@ export default function SettingsPage() {
   );
 }
 
-function StatusBadge({ healthy }: { healthy?: boolean }) {
-  if (healthy === undefined) {
-    return (
-      <span className="chip bg-[var(--bg-soft)] text-muted border border-[var(--line)]">
-        Unknown
-      </span>
-    );
-  }
-  return healthy ? (
-    <span className="chip chip-success">Online</span>
-  ) : (
-    <span className="chip chip-danger">Offline</span>
-  );
-}
-
 function NumberInput({
   label,
   value,
@@ -1725,10 +1693,10 @@ function AccountsTab() {
     setBusy(true);
     setError(null);
     try {
-      const created = await accountService.createAccount(name);
+      await accountService.createAccount(name);
       setAccounts(await accountService.listAccounts());
       setNewName("");
-      toast.success(`Created "". Switch to it from the header.`);
+      toast.success(`Created "${name}". Switch to it from the header.`);
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not create the sub-account."));
     } finally {
