@@ -157,10 +157,11 @@ export function usePriceStream(options: UsePriceStreamOptions): {
       } catch (err) {
         if ((err as Error)?.name === "AbortError") return;
       } finally {
-        if (cancelled) return;
-        setStatus("delayed");
-        startFallback();
-        scheduleReconnect();
+        if (!cancelled) {
+          setStatus("delayed");
+          startFallback();
+          scheduleReconnect();
+        }
       }
     };
 
@@ -172,7 +173,6 @@ export function usePriceStream(options: UsePriceStreamOptions): {
       if (reconnectTimer !== null) clearTimeout(reconnectTimer);
       clearFallbackTimer();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokenIdsKey, enabled, fallbackPollIntervalMs]);
 
   return { prices, status };

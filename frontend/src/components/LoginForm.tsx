@@ -115,10 +115,14 @@ export default function LoginForm({ onLogin, loading }: LoginFormProps) {
     };
   }, [clearWalletSession, walletSession]);
 
+  // Clear a stale signing error only when the wallet provider type changes.
+  // signingError is read but must not be a dependency: adding it would clear the
+  // message the moment a rejected signature sets it.
   useEffect(() => {
     if (signingError) {
       setSigningError(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walletProviderType]);
 
   const handleConnectWallet = async () => {

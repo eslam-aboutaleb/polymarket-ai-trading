@@ -97,7 +97,7 @@ export default function VerdictFeedbackControl({
     } finally {
       setBusy(false);
     }
-  }, [assessmentId, comment, draft]);
+  }, [assessmentId, comment, draft, toast]);
 
   const withdraw = useCallback(async () => {
     if (assessmentId == null) return;
@@ -116,7 +116,7 @@ export default function VerdictFeedbackControl({
     } finally {
       setBusy(false);
     }
-  }, [assessmentId]);
+  }, [assessmentId, toast]);
 
   const groupLabel = contextLabel
     ? `Rate this verdict — ${contextLabel}`
